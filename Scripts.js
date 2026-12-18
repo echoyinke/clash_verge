@@ -8,6 +8,7 @@ const REGIONS = [
   { name: "🇨🇳 台湾自动", patterns: [/^TW[-_ ]/i, /台湾/, /Taiwan/i, /\bTW\b/i] },
   { name: "🇯🇵 日本自动", patterns: [/^JP[-_ ]/i, /日本/, /Japan/i, /\bJP\b/i] },
   { name: "🇺🇸 美国自动", patterns: [/^US[-_ ]/i, /美国/, /United\s*States/i, /\bUS\b/i, /\bUSA\b/i] },
+  { name: "🇪🇺 欧洲自动", patterns: [/欧洲|歐洲|🇪🇺/, /(?:^|[^a-z])(?:EU|Europe)(?=[^a-z]|$)/i] },
   { name: "🇸🇬 狮城自动", patterns: [/^SG[-_ ]/i, /新加坡/, /狮城/, /Singapore/i, /\bSG\b/i] },
   { name: "🇲🇾 马来西亚自动", patterns: [/^MY[-_ ]/i, /马来西亚/, /Malaysia/i, /\bMY\b/i] },
   { name: "🇰🇷 韩国自动", patterns: [/^KR[-_ ]/i, /韩国/, /Korea/i, /\bKR\b/i] },
@@ -38,6 +39,8 @@ function main(config) {
     .map(p => p.name)
     .filter(isUsableNode);
 
+  const created = [];
+
   for (const region of REGIONS) {
 
     const matched = nodes.filter(name =>
@@ -55,7 +58,11 @@ function main(config) {
       tolerance: 80,
       proxies: matched
     });
+
+    created.push(region.name);
   }
+
+  addToSelectors(groups, created);
 
   config["proxy-groups"] = groups;
 
@@ -64,6 +71,21 @@ function main(config) {
 
 function isUsableNode(name) {
   return Boolean(name) && !INFO_NODE_PATTERNS.some(r => r.test(name));
+}
+
+function addToSelectors(groups, names) {
+  if (!names.length) return;
+
+  // 只扩充手选菜单，保留默认代理原有的地区置顶顺序。
+  // 其他组把新选项放在末尾，避免改变默认出口。
+  for (const group of groups) {
+    if (group.type !== "select" || !Array.isArray(group.proxies)) continue;
+    if (group.name === "Default Proxy") {
+      group.proxies = [...names, ...group.proxies.filter(n => !names.includes(n))];
+    } else {
+      group.proxies = [...group.proxies, ...names.filter(n => !group.proxies.includes(n))];
+    }
+  }
 }
 
 // 同名覆盖
